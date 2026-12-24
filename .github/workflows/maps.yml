@@ -1,0 +1,37 @@
+name: Maps
+# Only ever started by hand: Actions, Maps, Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      routes:
+        description: Which routes, as a list
+        default: '["example"]'
+        required: true
+permissions:
+  contents: write
+jobs:
+  make:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        route: ${{ fromJSON(inputs.routes) }}
+        part: [build, far]
+    env:
+      ROUTE: ${{ matrix.route }}
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy rasterio opencv-python-headless requests
+      - run: python -u "$PART.py" "$ROUTE"
+      - run: |
+          git config user.name "map-photos"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A photos
+          git commit -m "$ROUTE: $PART" || exit 0
+          for i in 1 2 3 4 5 6; do git pull --rebase -q && git push && exit 0; sleep $((i * 5)); done
+          exit 1
